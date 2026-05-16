@@ -1,0 +1,22 @@
+{
+  "name": "wifi-monitor",
+  "version": "1.0.0",
+  "description": "局域网 WiFi 设备监控面板，支持设备上下线检测、Bark 加密推送通知",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "wifi",
+    "monitor",
+    "bark",
+    "lan"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^12.9.0",
+    "dotenv": "^16.6.1",
+    "express": "^5.2.1"
+  }
+}

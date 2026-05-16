@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f1923">
+  <title>WiFi Monitor</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
+  <style>
+    :root {
+      --bg: #0f1923;
+      --card: #1a2733;
+      --card-hover: #213040;
+      --border: #2a3a4a;
+      --text: #e0e6ed;
+      --text-secondary: #8899aa;
+      --accent: #00d4aa;
+      --accent-dim: rgba(0,212,170,0.15);
+      --danger: #ff6b6b;
+      --danger-dim: rgba(255,107,107,0.15);
+      --warning: #ffd93d;
+      --blue: #4dabf7;
+      --blue-dim: rgba(77,171,247,0.15);
+      --purple: #b197fc;
+      --radius: 12px;
+      --shadow: 0 4px 24px rgba(0,0,0,0.3);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Segoe UI', sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; min-height: 100dvh;
+      padding-bottom: 72px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ===== Header ===== */
+    .header {
+      background: linear-gradient(135deg, #1a2733, #0f1923);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px; padding-top: calc(14px + var(--safe-top));
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), #00b894);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .header-title { font-size: 16px; font-weight: 600; }
+    .header-subtitle { color: var(--text-secondary); font-size: 11px; margin-top: 1px; }
+    .scan-btn {
+      background: var(--accent); color: #0f1923; border: none;
+      padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; gap: 5px;
+      transition: all 0.2s; white-space: nowrap;
+    }
+    .scan-btn:active { transform: scale(0.95); }
+    .scan-btn.scanning { opacity: 0.7; pointer-events: none; }
+    .scan-btn.scanning .scan-icon { animation: spin 1s linear infinite; display: inline-block; }
+    @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+    /* ===== Bottom Nav (mobile) ===== */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(26,39,51,0.95);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      display: flex; z-index: 100;
+      padding-bottom: var(--safe-bottom);
+    }
+    .bottom-nav-item {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      padding: 8px 0 6px; gap: 2px;
+      background: none; border: none; color: var(--text-secondary);
+      font-size: 10px; font-weight: 500; cursor: pointer; transition: color 0.2s;
+      position: relative;
+    }
+    .bottom-nav-item:active { opacity: 0.7; }
+    .bottom-nav-item.active { color: var(--accent); }
+    .bottom-nav-item .nav-icon { font-size: 20px; line-height: 1; }
+    .bottom-nav-item .nav-badge {
+      position: absolute; top: 3px; right: calc(50% - 18px);
+      background: var(--accent); color: #0f1923;
+      font-size: 9px; font-weight: 700; padding: 1px 5px;
+      border-radius: 8px; min-width: 16px; text-align: center;
+    }
+
+    /* ===== Desktop top tabs ===== */
+    .nav-tabs {
+      display: none; gap: 4px; padding: 12px 20px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-tab {
+      padding: 10px 20px; background: none; border: none;
+      color: var(--text-secondary); font-size: 14px; font-weight: 500;
+      cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-badge {
+      background: var(--accent-dim); color: var(--accent);
+      padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    }
+
+    /* ===== Main ===== */
+    .main { padding: 14px; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ===== Stats ===== */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr);
+      gap: 10px; margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px;
+    }
+    .stat-label { color: var(--text-secondary); font-size: 11px; margin-bottom: 4px; }
+    .stat-value { font-size: 26px; font-weight: 700; letter-spacing: -1px; }
+    .stat-value.online { color: var(--accent); }
+    .stat-value.total { color: var(--blue); }
+    .stat-value.connections { color: var(--purple); }
+    .stat-value.access { color: var(--warning); }
+
+    /* ===== Section ===== */
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; margin-top: 6px;
+    }
+    .section-title { font-size: 14px; font-weight: 600; }
+
+    /* ===== Device Grid ===== */
+    .device-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .device-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; cursor: pointer;
+      transition: all 0.15s; position: relative; overflow: hidden;
+    }
+    .device-card:active { transform: scale(0.98); background: var(--card-hover); }
+    .device-card.offline { opacity: 0.5; }
+    .device-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .device-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .device-icon.router { background: linear-gradient(135deg, #ff6b6b33, #ff6b6b11); }
+    .device-icon.apple { background: linear-gradient(135deg, #4dabf733, #4dabf711); }
+    .device-icon.xiaomi { background: linear-gradient(135deg, #ff922b33, #ff922b11); }
+    .device-icon.huawei { background: linear-gradient(135deg, #ff6b6b33, #ff6b6b11); }
+    .device-icon.samsung { background: linear-gradient(135deg, #339af033, #339af011); }
+    .device-icon.default { background: linear-gradient(135deg, #b197fc33, #b197fc11); }
+    .device-name {
+      font-size: 14px; font-weight: 600; margin-bottom: 2px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .device-vendor { font-size: 11px; color: var(--text-secondary); }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .status-dot.online { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .status-dot.offline { background: #555; }
+    .device-details {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 11px;
+    }
+    .detail-item { display: flex; flex-direction: column; gap: 1px; }
+    .detail-label { color: var(--text-secondary); font-size: 10px; }
+    .detail-value { font-family: 'SF Mono','Menlo',monospace; font-size: 11px; word-break: break-all; }
+    .device-actions-row {
+      display: flex; gap: 8px; margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .action-btn {
+      flex: 1; padding: 8px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg);
+      color: var(--text-secondary); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      font-size: 12px; transition: all 0.15s;
+    }
+    .action-btn:active { background: var(--card-hover); }
+    .action-btn.danger { border-color: rgba(255,107,107,0.3); }
+    .action-btn.danger:active { background: var(--danger-dim); color: var(--danger); }
+
+    /* ===== Filter ===== */
+    .filter-select {
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: 8px 12px; border-radius: 8px;
+      font-size: 13px; outline: none; max-width: 180px;
+      -webkit-appearance: none; appearance: none;
+    }
+    .filter-select:focus { border-color: var(--accent); }
+
+    /* ===== Table ===== */
+    .table-container {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .table-toolbar {
+      padding: 10px 14px; display: flex; align-items: center;
+      justify-content: space-between; border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; gap: 8px;
+    }
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; min-width: 540px; }
+    th {
+      text-align: left; padding: 8px 12px; font-size: 11px; font-weight: 600;
+      color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.2);
+      white-space: nowrap;
+    }
+    td {
+      padding: 8px 12px; font-size: 12px;
+      border-bottom: 1px solid rgba(42,58,74,0.5);
+      white-space: nowrap;
+    }
+    .mono { font-family: 'SF Mono','Menlo',monospace; font-size: 11px; }
+    .protocol-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 4px;
+      font-size: 10px; font-weight: 600;
+    }
+    .protocol-badge.tcp { background: var(--accent-dim); color: var(--accent); }
+    .protocol-badge.udp { background: var(--blue-dim); color: var(--blue); }
+    .pagination {
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px; padding: 12px; border-top: 1px solid var(--border);
+    }
+    .page-btn {
+      padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); cursor: pointer;
+      font-size: 13px; transition: all 0.15s; min-width: 44px; min-height: 44px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .page-btn:active { background: var(--card-hover); }
+    .page-btn:disabled { opacity: 0.3; pointer-events: none; }
+    .page-info { color: var(--text-secondary); font-size: 12px; }
+
+    /* ===== Mobile access cards (alternative to table on small screens) ===== */
+    .access-cards { display: none; }
+    .access-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px; margin-bottom: 8px;
+    }
+    .access-card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px;
+    }
+    .access-card-time { font-size: 11px; color: var(--text-secondary); font-family: 'SF Mono',monospace; }
+    .access-card-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 3px 0; font-size: 12px;
+    }
+    .access-card-label { color: var(--text-secondary); font-size: 11px; }
+    .access-card-value { font-family: 'SF Mono',monospace; font-size: 11px; text-align: right; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+
+    /* ===== Timeline ===== */
+    .timeline-container {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .timeline { padding: 12px; }
+    .timeline-item {
+      display: flex; gap: 10px; padding: 10px 0;
+      border-bottom: 1px solid rgba(42,58,74,0.3);
+      align-items: flex-start;
+    }
+    .timeline-item:last-child { border-bottom: none; }
+    .timeline-time {
+      color: var(--text-secondary); font-size: 11px;
+      font-family: 'SF Mono',monospace; min-width: 50px; flex-shrink: 0;
+    }
+    .timeline-event { display: flex; align-items: center; gap: 6px; font-size: 12px; flex-wrap: wrap; flex: 1; min-width: 0; }
+    .event-badge { padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+    .event-badge.online { background: var(--accent-dim); color: var(--accent); }
+    .event-badge.offline { background: var(--danger-dim); color: var(--danger); }
+    .timeline-device { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ===== Top Targets ===== */
+    .top-targets {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px;
+    }
+    .target-item {
+      display: flex; align-items: center; gap: 8px; padding: 8px 0;
+      border-bottom: 1px solid rgba(42,58,74,0.3);
+    }
+    .target-item:last-child { border-bottom: none; }
+    .target-rank {
+      width: 22px; height: 22px; border-radius: 6px;
+      background: var(--accent-dim); color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; flex-shrink: 0;
+    }
+    .target-info { flex: 1; min-width: 0; }
+    .target-host { font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .target-ip { font-size: 10px; color: var(--text-secondary); font-family: 'SF Mono',monospace; }
+    .target-bar-wrap { width: 50px; flex-shrink: 0; }
+    .target-bar { height: 4px; border-radius: 2px; background: var(--accent); transition: width 0.5s; }
+    .target-count { font-size: 11px; color: var(--text-secondary); min-width: 28px; text-align: right; }
+
+    /* ===== Modal (bottom sheet on mobile, centered on desktop) ===== */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      z-index: 200; display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px 20px 0 0; width: 100%; max-height: 85vh;
+      max-height: 85dvh;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      box-shadow: 0 -8px 40px rgba(0,0,0,0.5);
+      padding-bottom: var(--safe-bottom);
+      animation: slideUp 0.25s ease-out;
+    }
+    @keyframes slideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+    .modal-handle {
+      width: 36px; height: 4px; border-radius: 2px; background: var(--border);
+      margin: 10px auto 0;
+    }
+    .modal-header {
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; background: var(--card); z-index: 1;
+    }
+    .modal-title { font-size: 16px; font-weight: 600; }
+    .modal-close {
+      width: 32px; height: 32px; border-radius: 8px; border: none;
+      background: rgba(255,255,255,0.06); color: var(--text-secondary); cursor: pointer;
+      font-size: 18px; display: flex; align-items: center; justify-content: center;
+    }
+    .modal-close:active { background: rgba(255,255,255,0.1); }
+    .modal-body { padding: 16px; }
+    .input-group { margin-bottom: 14px; }
+    .input-label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+    .input-field {
+      width: 100%; padding: 12px 14px; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 10px;
+      color: var(--text); font-size: 16px; outline: none;
+    }
+    .input-field:focus { border-color: var(--accent); }
+    .modal-footer {
+      padding: 14px 16px; border-top: 1px solid var(--border);
+      display: flex; gap: 10px;
+    }
+    .btn {
+      flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s;
+      text-align: center; min-height: 44px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-ghost { background: none; color: var(--text); }
+    .btn-primary { background: var(--accent); color: #0f1923; border-color: var(--accent); font-weight: 600; }
+
+    /* ===== Empty ===== */
+    .empty-state { text-align: center; padding: 32px 16px; color: var(--text-secondary); }
+    .empty-icon { font-size: 36px; margin-bottom: 10px; }
+    .empty-text { font-size: 13px; margin-bottom: 4px; }
+    .empty-hint { font-size: 11px; }
+
+    /* ===== Toast ===== */
+    .toast {
+      position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%) translateY(60px);
+      background: var(--card); border: 1px solid var(--accent);
+      border-radius: 10px; padding: 10px 18px; font-size: 13px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4); z-index: 300;
+      opacity: 0; transition: all 0.3s; white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ===== Scrollbar ===== */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ===== Gantt Timeline ===== */
+    .gantt-wrap {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .gantt-toolbar {
+      padding: 10px 14px; display: flex; align-items: center;
+      gap: 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .gantt-date-btn {
+      padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 12px; cursor: pointer;
+    }
+    .gantt-date-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+    .gantt-date-select {
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: 6px 10px; border-radius: 8px;
+      font-size: 12px; outline: none; -webkit-appearance: none;
+    }
+    .gantt-date-select:focus { border-color: var(--accent); }
+    .gantt-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .gantt-inner { min-width: 560px; padding: 0 14px 14px; }
+    .gantt-ruler {
+      display: flex; margin-left: 120px; margin-bottom: 4px;
+      padding-top: 10px;
+    }
+    .gantt-ruler-tick {
+      flex: 1; text-align: left; font-size: 10px; color: var(--text-secondary);
+      font-family: 'SF Mono',monospace; white-space: nowrap;
+    }
+    .gantt-row {
+      display: flex; align-items: center;
+      padding: 5px 0; border-bottom: 1px solid rgba(42,58,74,0.25);
+    }
+    .gantt-row:last-child { border-bottom: none; }
+    .gantt-label { width: 120px; flex-shrink: 0; padding-right: 8px; }
+    .gantt-label-name {
+      font-size: 12px; font-weight: 500;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .gantt-label-sub { font-size: 10px; color: var(--text-secondary); font-family: 'SF Mono',monospace; }
+    .gantt-bar-track {
+      flex: 1; height: 26px; background: rgba(0,0,0,0.25);
+      border-radius: 6px; position: relative; overflow: hidden;
+    }
+    .gantt-segment {
+      position: absolute; top: 3px; height: 20px; border-radius: 4px;
+      background: var(--accent); cursor: pointer; min-width: 3px;
+    }
+    .gantt-segment.active {
+      background: linear-gradient(90deg, var(--accent), #00ffcc);
+      box-shadow: 0 0 8px rgba(0,212,170,0.4);
+    }
+    .gantt-total {
+      font-size: 11px; color: var(--text-secondary);
+      margin-left: 8px; white-space: nowrap; flex-shrink: 0; min-width: 44px;
+    }
+    .gantt-tooltip {
+      position: fixed; background: #1a2733; border: 1px solid var(--accent);
+      border-radius: 8px; padding: 8px 12px; font-size: 12px;
+      pointer-events: none; z-index: 500; white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4); display: none;
+    }
+    /* Event log */
+    .event-log-wrap {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden; margin-top: 12px;
+    }
+    .event-log-header { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; }
+    .event-log-list { max-height: 260px; overflow-y: auto; }
+    .event-log-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 14px; border-bottom: 1px solid rgba(42,58,74,0.3); font-size: 12px;
+    }
+    .event-log-item:last-child { border-bottom: none; }
+    .event-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .event-dot.online { background: var(--accent); box-shadow: 0 0 4px var(--accent); }
+    .event-dot.offline { background: var(--danger); }
+    .event-log-time { color: var(--text-secondary); font-family: 'SF Mono',monospace; min-width: 80px; font-size: 11px; }
+    .event-log-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .event-log-badge { padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+    .event-log-badge.online { background: var(--accent-dim); color: var(--accent); }
+    .event-log-badge.offline { background: var(--danger-dim); color: var(--danger); }
+
+    /* ===== Mobile: show card view for access, hide table ===== */
+    @media (max-width: 767px) {
+      .access-table-wrap { display: none; }
+      .access-cards { display: block; }
+      .gantt-label { width: 90px; }
+      .gantt-ruler { margin-left: 90px; }
+      .gantt-total { display: none; }
+    }
+
+    /* ===== DESKTOP (>= 768px) ===== */
+    @media (min-width: 768px) {
+      body { padding-bottom: 0; }
+      .header { padding: 16px 32px; }
+      .main { padding: 24px 32px; }
+      .bottom-nav { display: none; }
+      .nav-tabs { display: flex; }
+      .stats-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+      .device-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+      .stat-card { padding: 20px; }
+      .stat-value { font-size: 32px; }
+      .device-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+      .device-card:active { transform: translateY(-2px); }
+      .overview-split { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 20px !important; }
+      .modal-overlay { align-items: center; }
+      .modal {
+        border-radius: 16px; width: 560px; max-height: 80vh;
+        animation: fadeIn 0.2s ease-out;
+      }
+      @keyframes fadeIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+      .modal-handle { display: none; }
+      .toast { bottom: 24px; }
+      table { min-width: auto; }
+      .target-bar-wrap { width: 100px; }
+      .access-cards { display: none !important; }
+      .access-table-wrap { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">📡</div>
+      <div>
+        <div class="header-title">WiFi Monitor</div>
+        <div class="header-subtitle" id="networkInfo">等待扫描...</div>
+      </div>
+    </div>
+    <button class="scan-btn" id="scanBtn" onclick="triggerScan()">
+      <span class="scan-icon">↻</span> 扫描
+    </button>
+  </div>
+
+  <!-- Desktop top tabs -->
+  <div class="nav-tabs">
+    <button class="nav-tab active" data-tab="overview" onclick="switchTab('overview')">📊 总览</button>
+    <button class="nav-tab" data-tab="devices" onclick="switchTab('devices')">💻 设备 <span class="tab-badge" id="deviceBadgeTop">0</span></button>
+    <button class="nav-tab" data-tab="access" onclick="switchTab('access')">🌐 访问记录 <span class="tab-badge" id="accessBadgeTop">0</span></button>
+    <button class="nav-tab" data-tab="timeline" onclick="switchTab('timeline')">📅 连接日志</button>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main">
+
+    <!-- Tab: Overview -->
+    <div class="tab-content active" id="tab-overview">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">🟢 在线设备</div>
+          <div class="stat-value online" id="statOnline">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">📱 历史设备</div>
+          <div class="stat-value total" id="statTotal">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">🔄 今日事件</div>
+          <div class="stat-value connections" id="statConnections">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">🌐 今日访问</div>
+          <div class="stat-value access" id="statAccess">-</div>
+        </div>
+      </div>
+      <div class="overview-split" style="display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <div class="section-header"><div class="section-title">🟢 在线设备</div></div>
+          <div id="onlineDevicesQuick" class="device-grid"></div>
+        </div>
+        <div>
+          <div class="section-header"><div class="section-title">🔥 今日热门访问</div></div>
+          <div class="top-targets" id="topTargets">
+            <div class="empty-state" style="padding:20px">
+              <div class="empty-text">暂无数据</div>
+              <div class="empty-hint">访问记录将自动采集</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Devices -->
+    <div class="tab-content" id="tab-devices">
+      <div class="section-header">
+        <div class="section-title">所有设备</div>
+        <select class="filter-select" id="deviceFilter" onchange="renderDevices()">
+          <option value="all">全部</option>
+          <option value="online">在线</option>
+          <option value="offline">离线</option>
+        </select>
+      </div>
+      <div class="device-grid" id="deviceGrid"></div>
+    </div>
+
+    <!-- Tab: Access -->
+    <div class="tab-content" id="tab-access">
+      <div class="table-container">
+        <div class="table-toolbar">
+          <select class="filter-select" id="accessDeviceFilter" onchange="loadAccessLogs(1)">
+            <option value="">全部设备</option>
+          </select>
+          <span class="page-info" id="accessPageInfo"></span>
+        </div>
+        <!-- Desktop table -->
+        <div class="access-table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead><tr>
+                <th>时间</th><th>设备</th><th>源IP</th>
+                <th>目标</th><th>端口</th><th>协议</th>
+              </tr></thead>
+              <tbody id="accessTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <!-- Mobile cards -->
+        <div class="access-cards" id="accessCards"></div>
+        <div class="pagination" id="accessPagination"></div>
+      </div>
+    </div>
+
+    <!-- Tab: Timeline -->
+    <div class="tab-content" id="tab-timeline">
+      <!-- Gantt Chart -->
+      <div class="gantt-wrap">
+        <div class="gantt-toolbar">
+          <button class="gantt-date-btn active" id="ganttTodayBtn" onclick="loadGantt(null, true)">今天</button>
+          <select class="gantt-date-select" id="ganttDateSelect" onchange="loadGantt(this.value)">
+            <option value="">选择日期...</option>
+          </select>
+          <span style="color:var(--text-secondary);font-size:12px;margin-left:auto" id="ganttDateLabel"></span>
+        </div>
+        <div class="gantt-scroll">
+          <div class="gantt-inner" id="ganttInner">
+            <div class="empty-state" style="padding:32px"><div class="empty-text">加载中...</div></div>
+          </div>
+        </div>
+      </div>
+      <!-- Event Log -->
+      <div class="event-log-wrap">
+        <div class="event-log-header">📋 上下线事件</div>
+        <div class="event-log-list" id="eventLogList">
+          <div class="empty-state" style="padding:24px"><div class="empty-text">暂无事件</div></div>
+        </div>
+      </div>
+    </div>
+    <!-- Gantt Tooltip -->
+    <div class="gantt-tooltip" id="ganttTooltip"></div>
+  </div>
+
+  <!-- Bottom Nav (mobile) -->
+  <div class="bottom-nav">
+    <button class="bottom-nav-item active" data-tab="overview" onclick="switchTab('overview')">
+      <span class="nav-icon">📊</span>总览
+    </button>
+    <button class="bottom-nav-item" data-tab="devices" onclick="switchTab('devices')">
+      <span class="nav-icon">💻</span>设备
+      <span class="nav-badge" id="deviceBadgeBot" style="display:none">0</span>
+    </button>
+    <button class="bottom-nav-item" data-tab="access" onclick="switchTab('access')">
+      <span class="nav-icon">🌐</span>访问
+      <span class="nav-badge" id="accessBadgeBot" style="display:none">0</span>
+    </button>
+    <button class="bottom-nav-item" data-tab="timeline" onclick="switchTab('timeline')">
+      <span class="nav-icon">📅</span>日志
+    </button>
+  </div>
+
+  <!-- Rename Modal -->
+  <div class="modal-overlay" id="renameModal">
+    <div class="modal">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <div class="modal-title">设备备注</div>
+        <button class="modal-close" onclick="closeModal('renameModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="input-group">
+          <div class="input-label">备注名称</div>
+          <input class="input-field" id="renameInput" placeholder="输入设备备注名" autocomplete="off">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('renameModal')">取消</button>
+        <button class="btn btn-primary" onclick="saveRename()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <div class="modal-title">设备详情</div>
+        <button class="modal-close" onclick="closeModal('detailModal')">✕</button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+<script>
+// ===== State =====
+let allDevices = [];
+let networkInfo = {};
+let accessPage = 1;
+let accessTotal = 0;
+let renameMac = '';
+
+// ===== Tab Switching =====
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab, .bottom-nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelectorAll(`[data-tab="${tab}"]`).forEach(el => el.classList.add('active'));
+
+  if (tab === 'access') loadAccessLogs(1);
+  if (tab === 'timeline') loadGantt(null, true);
+}
+
+// ===== Toast =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ===== Modal =====
+function openModal(id) {
+  document.getElementById(id).classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+  document.body.style.overflow = '';
+}
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal(overlay.id);
+  });
+});
+
+// ===== Device Icon =====
+function getDeviceIcon(vendor, ip) {
+  if (ip && ip.endsWith('.1')) return { icon: '🌐', cls: 'router' };
+  const v = (vendor || '').toLowerCase();
+  if (v.includes('apple')) return { icon: '🍎', cls: 'apple' };
+  if (v.includes('xiaomi')) return { icon: '📱', cls: 'xiaomi' };
+  if (v.includes('huawei')) return { icon: '📱', cls: 'huawei' };
+  if (v.includes('samsung')) return { icon: '📱', cls: 'samsung' };
+  if (v.includes('tp-link')) return { icon: '🌐', cls: 'router' };
+  return { icon: '💻', cls: 'default' };
+}
+
+function getDeviceDisplayName(d) {
+  return d.custom_name || d.hostname || d.vendor || d.mac;
+}
+
+// ===== Render Device Card =====
+function renderDeviceCard(d, showActions) {
+  const icon = getDeviceIcon(d.vendor, d.ip);
+  const name = getDeviceDisplayName(d);
+  const statusCls = d.is_online ? 'online' : 'offline';
+  const statusText = d.is_online ? '在线' : '离线';
+
+  let actionsHtml = '';
+  if (showActions) {
+    actionsHtml = `
+      <div class="device-actions-row">
+        <button class="action-btn" onclick="event.stopPropagation();openRename('${d.mac}','${(d.custom_name||'').replace(/'/g,"\\'")}')">✏️ 备注</button>
+        <button class="action-btn" onclick="event.stopPropagation();showDetail('${d.mac}')">📋 详情</button>
+        <button class="action-btn danger" onclick="event.stopPropagation();deleteDevice('${d.mac}')">🗑️ 删除</button>
+      </div>`;
+  }
+
+  return `
+    <div class="device-card ${d.is_online ? '' : 'offline'}" onclick="showDetail('${d.mac}')">
+      <div class="device-top">
+        <div class="device-icon ${icon.cls}">${icon.icon}</div>
+        <div style="flex:1;min-width:0">
+          <div class="device-name">
+            <span class="status-dot ${statusCls}"></span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${name}</span>
+          </div>
+          <div class="device-vendor">${d.vendor || '未知'} · ${statusText}</div>
+        </div>
+      </div>
+      <div class="device-details">
+        <div class="detail-item"><span class="detail-label">IP</span><span class="detail-value">${d.ip}</span></div>
+        <div class="detail-item"><span class="detail-label">MAC</span><span class="detail-value">${d.mac}</span></div>
+        <div class="detail-item"><span class="detail-label">首次发现</span><span class="detail-value">${formatTime(d.first_seen)}</span></div>
+        <div class="detail-item"><span class="detail-label">最后在线</span><span class="detail-value">${formatTime(d.last_seen)}</span></div>
+      </div>
+      ${actionsHtml}
+    </div>`;
+}
+
+// ===== Load Devices =====
+async function loadDevices() {
+  try {
+    const res = await fetch('/api/devices');
+    const data = await res.json();
+    allDevices = data.devices;
+    networkInfo = data.network;
+
+    document.getElementById('networkInfo').textContent =
+      `${networkInfo.subnet}.0/24 · ${networkInfo.localIp}`;
+
+    renderDevices();
+    renderOnlineQuick();
+    updateDeviceFilters();
+    loadStats();
+  } catch (e) {
+    console.error('Load devices error:', e);
+  }
+}
+
+function renderDevices() {
+  const filter = document.getElementById('deviceFilter').value;
+  let list = allDevices;
+  if (filter === 'online') list = list.filter(d => d.is_online);
+  if (filter === 'offline') list = list.filter(d => !d.is_online);
+
+  const grid = document.getElementById('deviceGrid');
+  if (list.length === 0) {
+    grid.innerHTML = '<div class="empty-state"><div class="empty-icon">📡</div><div class="empty-text">暂无设备</div><div class="empty-hint">点击扫描按钮发现设备</div></div>';
+    return;
+  }
+  grid.innerHTML = list.map(d => renderDeviceCard(d, true)).join('');
+}
+
+function renderOnlineQuick() {
+  const online = allDevices.filter(d => d.is_online);
+  const container = document.getElementById('onlineDevicesQuick');
+  if (online.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:20px"><div class="empty-text">暂无在线设备</div></div>';
+    return;
+  }
+  container.innerHTML = online.map(d => renderDeviceCard(d, false)).join('');
+}
+
+// ===== Stats =====
+async function loadStats() {
+  try {
+    const res = await fetch('/api/stats');
+    const data = await res.json();
+
+    document.getElementById('statOnline').textContent = data.onlineCount;
+    document.getElementById('statTotal').textContent = data.totalCount;
+    document.getElementById('statConnections').textContent = data.todayConnections;
+    document.getElementById('statAccess').textContent = data.todayAccess;
+
+    // Badges
+    const onlineStr = String(data.onlineCount);
+    document.getElementById('deviceBadgeTop').textContent = onlineStr;
+    const botBadge = document.getElementById('deviceBadgeBot');
+    botBadge.textContent = onlineStr;
+    botBadge.style.display = data.onlineCount > 0 ? '' : 'none';
+
+    const accessStr = String(data.todayAccess);
+    document.getElementById('accessBadgeTop').textContent = accessStr;
+    const accBotBadge = document.getElementById('accessBadgeBot');
+    accBotBadge.textContent = accessStr;
+    accBotBadge.style.display = data.todayAccess > 0 ? '' : 'none';
+
+    // Top targets
+    renderTopTargets(data.topTargets);
+  } catch (e) {
+    console.error('Load stats error:', e);
+  }
+}
+
+function renderTopTargets(targets) {
+  const container = document.getElementById('topTargets');
+  if (!targets || targets.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:20px"><div class="empty-text">暂无数据</div><div class="empty-hint">访问记录将自动采集</div></div>';
+    return;
+  }
+  const maxCount = targets[0].count;
+  container.innerHTML = targets.map((t, i) => `
+    <div class="target-item">
+      <div class="target-rank">${i + 1}</div>
+      <div class="target-info">
+        <div class="target-host">${t.target_host || t.target_ip}</div>
+        ${t.target_host ? `<div class="target-ip">${t.target_ip}</div>` : ''}
+      </div>
+      <div class="target-bar-wrap"><div class="target-bar" style="width:${(t.count/maxCount*100)}%"></div></div>
+      <div class="target-count">${t.count}</div>
+    </div>
+  `).join('');
+}
+
+// ===== Access Logs =====
+async function loadAccessLogs(page) {
+  accessPage = page || 1;
+  const mac = document.getElementById('accessDeviceFilter').value;
+  const limit = 30;
+  try {
+    const res = await fetch(`/api/access?page=${accessPage}&limit=${limit}${mac ? '&mac=' + mac : ''}`);
+    const data = await res.json();
+    accessTotal = data.total;
+
+    // Table (desktop)
+    const tbody = document.getElementById('accessTableBody');
+    if (data.logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-secondary)">暂无访问记录</td></tr>';
+    } else {
+      tbody.innerHTML = data.logs.map(l => `
+        <tr>
+          <td class="mono">${formatTime(l.timestamp)}</td>
+          <td>${l.custom_name || l.device_name || l.mac}</td>
+          <td class="mono">${l.ip}</td>
+          <td class="mono" title="${l.target_ip}">${l.target_host || l.target_ip}</td>
+          <td class="mono">${l.port}</td>
+          <td><span class="protocol-badge ${l.protocol.toLowerCase()}">${l.protocol}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    // Cards (mobile)
+    const cards = document.getElementById('accessCards');
+    if (data.logs.length === 0) {
+      cards.innerHTML = '<div class="empty-state" style="padding:24px"><div class="empty-text">暂无访问记录</div></div>';
+    } else {
+      cards.innerHTML = data.logs.map(l => `
+        <div class="access-card">
+          <div class="access-card-header">
+            <span class="access-card-time">${formatTime(l.timestamp)}</span>
+            <span class="protocol-badge ${l.protocol.toLowerCase()}">${l.protocol}</span>
+          </div>
+          <div class="access-card-row"><span class="access-card-label">设备</span><span class="access-card-value">${l.custom_name || l.device_name || l.mac}</span></div>
+          <div class="access-card-row"><span class="access-card-label">源IP</span><span class="access-card-value">${l.ip}</span></div>
+          <div class="access-card-row"><span class="access-card-label">目标</span><span class="access-card-value">${l.target_host || l.target_ip}</span></div>
+          <div class="access-card-row"><span class="access-card-label">端口</span><span class="access-card-value">${l.port}</span></div>
+        </div>
+      `).join('');
+    }
+
+    // Pagination
+    const totalPages = Math.ceil(accessTotal / limit) || 1;
+    document.getElementById('accessPageInfo').textContent = `${accessTotal} 条`;
+    document.getElementById('accessPagination').innerHTML = `
+      <button class="page-btn" onclick="loadAccessLogs(${accessPage - 1})" ${accessPage <= 1 ? 'disabled' : ''}>‹ 上一页</button>
+      <span class="page-info">${accessPage} / ${totalPages}</span>
+      <button class="page-btn" onclick="loadAccessLogs(${accessPage + 1})" ${accessPage >= totalPages ? 'disabled' : ''}>下一页 ›</button>
+    `;
+  } catch (e) {
+    console.error('Load access error:', e);
+  }
+}
+
+// ===== Gantt Timeline =====
+let currentGanttDate = null;
+
+async function loadGantt(date, isToday) {
+  if (isToday) {
+    currentGanttDate = null;
+    document.getElementById('ganttTodayBtn').classList.add('active');
+    document.getElementById('ganttDateSelect').value = '';
+  } else if (date) {
+    currentGanttDate = date;
+    document.getElementById('ganttTodayBtn').classList.remove('active');
+  }
+
+  const url = '/api/timeline' + (currentGanttDate ? '?date=' + currentGanttDate : '');
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+
+    // Update date selector
+    const sel = document.getElementById('ganttDateSelect');
+    const curVal = sel.value;
+    sel.innerHTML = '<option value="">选择日期...</option>';
+    data.availableDates.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d; opt.textContent = d;
+      sel.appendChild(opt);
+    });
+    if (currentGanttDate) sel.value = currentGanttDate;
+
+    document.getElementById('ganttDateLabel').textContent = data.date;
+
+    renderGantt(data);
+    renderEventLog(data);
+  } catch(e) {
+    console.error('Gantt error:', e);
+  }
+}
+
+function renderGantt(data) {
+  const container = document.getElementById('ganttInner');
+  if (!data.devices || data.devices.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:32px"><div class="empty-icon">📅</div><div class="empty-text">暂无数据</div></div>';
+    return;
+  }
+
+  // 时间轴：0~24小时，每2小时一个刻度
+  const ticks = [];
+  for (let h = 0; h <= 24; h += 2) {
+    ticks.push(h === 24 ? '' : String(h).padStart(2,'0') + ':00');
+  }
+
+  const rulerHtml = `<div class="gantt-ruler">${ticks.map(t => `<div class="gantt-ruler-tick">${t}</div>`).join('')}</div>`;
+
+  const rowsHtml = data.devices.map(dev => {
+    const icon = getDeviceIcon(dev.vendor, dev.ip);
+    const segsHtml = dev.segments.map(seg => {
+      const startMin = timeToMinutes(seg.start);
+      const endMin   = timeToMinutes(seg.end);
+      const left  = (startMin / 1440 * 100).toFixed(3);
+      const width = Math.max(((endMin - startMin) / 1440 * 100), 0.2).toFixed(3);
+      const dur   = formatDuration(seg.duration);
+      return `<div class="gantt-segment${seg.active ? ' active' : ''}"
+        style="left:${left}%;width:${width}%"
+        onmouseenter="showGanttTip(event,'${seg.start.slice(11,16)} ~ ${seg.active ? '现在' : seg.end.slice(11,16)}  ${dur}')"
+        onmouseleave="hideGanttTip()"
+        ontouchstart="showGanttTip(event,'${seg.start.slice(11,16)} ~ ${seg.active ? '现在' : seg.end.slice(11,16)}  ${dur}')"
+        ontouchend="hideGanttTip()"
+      ></div>`;
+    }).join('');
+
+    return `
+      <div class="gantt-row">
+        <div class="gantt-label">
+          <div class="gantt-label-name">${icon.icon} ${dev.name}</div>
+          <div class="gantt-label-sub">${dev.ip}</div>
+        </div>
+        <div class="gantt-bar-track">${segsHtml}</div>
+        <div class="gantt-total">${formatDuration(dev.totalOnline)}</div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = rulerHtml + rowsHtml;
+}
+
+function renderEventLog(data) {
+  // 收集所有事件并按时间倒序
+  const events = [];
+  for (const dev of data.devices) {
+    for (const seg of dev.segments) {
+      events.push({ time: seg.start, name: dev.name, event: 'online', ip: dev.ip });
+      if (!seg.active) events.push({ time: seg.end, name: dev.name, event: 'offline', ip: dev.ip });
+    }
+  }
+  events.sort((a, b) => b.time.localeCompare(a.time));
+
+  const container = document.getElementById('eventLogList');
+  if (events.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:20px"><div class="empty-text">暂无事件</div></div>';
+    return;
+  }
+  container.innerHTML = events.map(e => `
+    <div class="event-log-item">
+      <div class="event-dot ${e.event}"></div>
+      <div class="event-log-time">${e.time.slice(11,16)}</div>
+      <div class="event-log-name">${e.name}</div>
+      <div class="event-log-badge ${e.event}">${e.event === 'online' ? '上线' : '离线'}</div>
+    </div>
+  `).join('');
+}
+
+function timeToMinutes(ts) {
+  if (!ts) return 0;
+  const parts = ts.split(' ');
+  if (parts.length < 2) return 0;
+  const [h, m, s] = parts[1].split(':').map(Number);
+  return h * 60 + m + (s || 0) / 60;
+}
+
+function formatDuration(secs) {
+  if (!secs || secs <= 0) return '-';
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  if (h > 0) return `${h}h${m > 0 ? m + 'm' : ''}`;
+  if (m > 0) return `${m}m`;
+  return `${secs}s`;
+}
+
+function showGanttTip(e, text) {
+  const tip = document.getElementById('ganttTooltip');
+  tip.textContent = text;
+  tip.style.display = 'block';
+  const x = (e.touches ? e.touches[0].clientX : e.clientX);
+  const y = (e.touches ? e.touches[0].clientY : e.clientY);
+  tip.style.left = Math.min(x + 12, window.innerWidth - 200) + 'px';
+  tip.style.top  = (y - 40) + 'px';
+}
+function hideGanttTip() {
+  document.getElementById('ganttTooltip').style.display = 'none';
+}
+
+// compat shim
+function loadTimeline() { loadGantt(null, true); }
+
+// ===== Device Filters =====
+function updateDeviceFilters() {
+  const selects = [
+    document.getElementById('accessDeviceFilter')
+  ];
+  selects.forEach(sel => {
+    const val = sel.value;
+    const firstOption = sel.options[0].outerHTML;
+    sel.innerHTML = firstOption;
+    allDevices.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.mac;
+      opt.textContent = getDeviceDisplayName(d) + (d.is_online ? ' 🟢' : '');
+      sel.appendChild(opt);
+    });
+    sel.value = val;
+  });
+}
+
+// ===== Scan =====
+async function triggerScan() {
+  const btn = document.getElementById('scanBtn');
+  btn.classList.add('scanning');
+  try {
+    await fetch('/api/scan', { method: 'POST' });
+    await loadDevices();
+    showToast('✅ 扫描完成');
+  } catch (e) {
+    showToast('❌ 扫描失败');
+  }
+  btn.classList.remove('scanning');
+}
+
+// ===== Rename =====
+function openRename(mac, currentName) {
+  renameMac = mac;
+  document.getElementById('renameInput').value = currentName;
+  openModal('renameModal');
+  setTimeout(() => document.getElementById('renameInput').focus(), 300);
+}
+
+async function saveRename() {
+  const name = document.getElementById('renameInput').value.trim();
+  try {
+    await fetch(`/api/devices/${renameMac}/name`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    closeModal('renameModal');
+    showToast('✅ 已保存');
+    await loadDevices();
+  } catch (e) {
+    showToast('❌ 保存失败');
+  }
+}
+
+// ===== Detail =====
+async function showDetail(mac) {
+  const device = allDevices.find(d => d.mac === mac);
+  if (!device) return;
+
+  const icon = getDeviceIcon(device.vendor, device.ip);
+  const name = getDeviceDisplayName(device);
+
+  let logsHtml = '';
+  try {
+    const res = await fetch(`/api/logs/${mac}`);
+    const logs = await res.json();
+    if (logs.length > 0) {
+      logsHtml = `
+        <div style="margin-top:16px">
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px">最近连接记录</div>
+          ${logs.slice(0, 10).map(l => `
+            <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px">
+              <span class="event-badge ${l.event}">${l.event === 'online' ? '上线' : '离线'}</span>
+              <span class="mono" style="color:var(--text-secondary)">${formatTime(l.timestamp)}</span>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+  } catch (e) {}
+
+  document.getElementById('detailBody').innerHTML = `
+    <div style="text-align:center;margin-bottom:16px">
+      <div class="device-icon ${icon.cls}" style="width:56px;height:56px;font-size:28px;margin:0 auto 10px;border-radius:14px">${icon.icon}</div>
+      <div style="font-size:18px;font-weight:600">${name}</div>
+      <div style="color:var(--text-secondary);font-size:13px;margin-top:4px">${device.vendor || '未知设备'}</div>
+      <div style="margin-top:6px"><span class="status-dot ${device.is_online ? 'online' : 'offline'}"></span> <span style="font-size:12px;color:var(--text-secondary)">${device.is_online ? '在线' : '离线'}</span></div>
+    </div>
+    <div style="background:var(--bg);border-radius:10px;padding:12px">
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--text-secondary);font-size:12px">IP 地址</span>
+        <span class="mono" style="font-size:12px">${device.ip}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--text-secondary);font-size:12px">MAC 地址</span>
+        <span class="mono" style="font-size:12px">${device.mac}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--text-secondary);font-size:12px">主机名</span>
+        <span style="font-size:12px">${device.hostname || '-'}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--text-secondary);font-size:12px">首次发现</span>
+        <span class="mono" style="font-size:12px">${device.first_seen}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--text-secondary);font-size:12px">最后在线</span>
+        <span class="mono" style="font-size:12px">${device.last_seen}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0">
+        <span style="color:var(--text-secondary);font-size:12px">访问记录</span>
+        <span style="font-size:12px">${device.access_count || 0} 条</span>
+      </div>
+    </div>
+    ${logsHtml}
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button class="btn btn-ghost" onclick="closeModal('detailModal');openRename('${device.mac}','${(device.custom_name||'').replace(/'/g,"\\'")}')">✏️ 备注</button>
+      <button class="btn btn-ghost" style="border-color:rgba(255,107,107,0.3);color:var(--danger)" onclick="closeModal('detailModal');deleteDevice('${device.mac}')">🗑️ 删除</button>
+    </div>
+  `;
+  openModal('detailModal');
+}
+
+// ===== Delete =====
+async function deleteDevice(mac) {
+  if (!confirm('确定删除该设备及其所有记录？')) return;
+  try {
+    await fetch(`/api/devices/${mac}`, { method: 'DELETE' });
+    showToast('✅ 已删除');
+    await loadDevices();
+  } catch (e) {
+    showToast('❌ 删除失败');
+  }
+}
+
+// ===== Time Format =====
+function formatTime(ts) {
+  if (!ts) return '-';
+  // Remove date part if today
+  const today = new Date().toLocaleDateString('zh-CN', { year:'numeric', month:'2-digit', day:'2-digit' }).replace(/\//g, '-');
+  if (ts.startsWith(today)) return ts.substring(today.length + 1);
+  return ts;
+}
+
+function formatTimeShort(ts) {
+  if (!ts) return '-';
+  // Show only HH:MM for today, MM-DD HH:MM otherwise
+  const parts = ts.split(' ');
+  if (parts.length < 2) return ts;
+  const today = new Date().toLocaleDateString('zh-CN', { year:'numeric', month:'2-digit', day:'2-digit' }).replace(/\//g, '-');
+  if (parts[0] === today) {
+    return parts[1].substring(0, 5);
+  }
+  return parts[0].substring(5) + ' ' + parts[1].substring(0, 5);
+}
+
+// ===== Auto Refresh =====
+loadDevices();
+setInterval(loadDevices, 15000);
+</script>
+</body>
+</html>
