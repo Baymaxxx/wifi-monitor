@@ -368,15 +368,9 @@ function updateDevices(scannedDevices) {
         now
       });
 
-      // 如果设备之前离线，现在上线了，记录日志并推送
+      // 如果设备之前离线，现在上线了，记录日志
       if (!existing || existing.is_online === 0) {
         logOnline.run(device.mac, device.ip, now);
-        const label = device.hostname || device.vendor || device.mac;
-        barkPush(
-          '🟢 设备上线',
-          `${label}（${device.ip}）已连接到家里 WiFi`,
-          { sound: 'minuet', level: 'active', image: getVendorIcon(device.vendor) }
-        );
       }
     }
 
@@ -391,14 +385,6 @@ function updateDevices(scannedDevices) {
       if (!scannedMacs.has(device.mac)) {
         markOffline.run(device.mac);
         logOffline.run(device.mac, device.ip, now);
-        const devInfo = db.prepare('SELECT hostname, vendor, custom_name FROM devices WHERE mac = ?').get(device.mac);
-        const label = (devInfo && (devInfo.custom_name || devInfo.hostname || devInfo.vendor)) || device.mac;
-        const vendor = devInfo && devInfo.vendor;
-        barkPush(
-          '⚪ 设备离线',
-          `${label}（${device.ip}）已断开家里 WiFi`,
-          { sound: 'minuet', level: 'passive', image: getVendorIcon(vendor) }
-        );
       }
     }
   });
@@ -720,13 +706,8 @@ async function startServer() {
     console.log(`📊 自动扫描间隔: ${SCAN_INTERVAL / 1000}秒`);
     console.log(`📝 访问记录采集间隔: ${ACCESS_LOG_INTERVAL / 1000}秒\n`);
 
-    // 启动通知
     const onlineCount = db.prepare('SELECT COUNT(*) as c FROM devices WHERE is_online = 1').get().c;
-    barkPush(
-      '🏠 WiFi 监控已启动',
-      `当前在线 ${onlineCount} 台设备，设备上线/离线将自动推送`,
-      { sound: 'minuet', level: 'active' }
-    );
+    console.log(`📊 当前在线设备: ${onlineCount} 台`);
   });
 }
 
